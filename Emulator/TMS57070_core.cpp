@@ -1297,7 +1297,11 @@ void Emulator::execSecondary() {
 	case 0x21:
 		switch (opcode2_args) {
 		case 0: //Decrement DOFF and increment GOFF
-			DOFF.value--;
+			if (DOFF.value == 0) {
+				DOFF.value = DCIRC.value;
+			} else {
+				DOFF.value--;
+			}
 			GOFF.value++;
 			break;
 		case 1: //BRDE Background ReaD External
@@ -1363,23 +1367,23 @@ void Emulator::execSecondary() {
 		break;
 
 	case 0x27: //Handle circular memory
-		if (!CR1.LCMEM) {
-			uint32_t current_end = CMEM[cmemAddressing(CCIRC.value)].value;
-			COFF.value--;
-			CMEM[cmemAddressing(0x0)].value = current_end; //Set new start to old end
-		}
-		if (!CR1.LDMEM) {
-			uint32_t current_end = DMEM[dmemAddressing(DCIRC.value)].value;
-			DOFF.value--;
-			DMEM[dmemAddressing(0x0)].value = current_end; //Set new start to old end
+		if (!opcode2_flag4 && opcode2_flag8) {
+			if (COFF.value == 0) {
+				COFF.value = CCIRC.value;
+			} else {
+				COFF.value--;
+			}
+			if (DOFF.value == 0) {
+				DOFF.value = DCIRC.value;
+			} else {
+				DOFF.value--;
+			}
 
-		}
-		if (!CR3.LXMEM) {
 			XOFF--;
+			GOFF.value++;
+			CA.two.value = 0;
+			DA.two.value = 0;
 		}
-		GOFF.value++; //Not conditional on LGMEM
-		CA.two.value = 0;
-		DA.two.value = 0;
 		break;
 
 	case 0x28:
@@ -1493,7 +1497,7 @@ uint32_t Emulator::cmemAddressing() {
 		break;
 	case 2:
 		//Direct
-		addr = insn;
+		addr = insn & 0x1FF;
 		break;
 	case 3:
 		//Indirect
@@ -1513,7 +1517,15 @@ uint32_t Emulator::cmemAddressing() {
 //Returns raw CMEM address of a requested CMEM address
 uint32_t Emulator::cmemAddressing(uint16_t addr) {
 	if (!CR1.LCMEM) {
-		addr += COFF.value;
+		//This circular memory wrapping behaviour is not totally accurate (for cases when COFF > CCIRC), but it is more intuitive this way
+		if (addr <= CCIRC.value) {
+			addr += COFF.value;
+			if (addr > CCIRC.value) { //Within the circular region, wrap the address
+				addr -= CCIRC.value + 1;
+			}
+		} else {
+			addr += COFF.value;
+		}
 	}
 
 	if (CR1.EXT && CR1.EXTMEM) { //CMEM is 512 words
@@ -1541,7 +1553,7 @@ uint32_t Emulator::dmemAddressing() {
 		break;
 	case 1:
 		//Direct
-		addr = insn;
+		addr = insn & 0x1FF;
 		break;
 	case 2:
 	case 3:
@@ -1562,7 +1574,15 @@ uint32_t Emulator::dmemAddressing() {
 //Returns raw DMEM address of a requested DMEM address
 uint32_t Emulator::dmemAddressing(uint16_t addr) {
 	if (!CR1.LDMEM) {
-		addr += DOFF.value;
+		//This circular memory wrapping behaviour is not totally accurate (for cases when DOFF > DCIRC), but it is more intuitive this way
+		if (addr <= DCIRC.value) {
+			addr += DOFF.value;
+			if (addr > DCIRC.value) { //Within the circular region, wrap the address
+				addr -= DCIRC.value + 1;
+			}
+		} else {
+			addr += DOFF.value;
+		}
 	}
 
 	if (CR1.EXT && !CR1.EXTMEM) { //DMEM is 512 words
