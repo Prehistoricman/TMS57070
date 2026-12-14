@@ -585,7 +585,7 @@ void Emulator::execPrimary() {
 			lhs = &DMEM[dmemAddressing()];
 			rhs = ACCx;
 		}
-		MACx->mac(*lhs, *rhs, MACSigns::SU, negate); //C-port operand unsigned
+		MACx->mac(*lhs, *rhs, MACSigns::SU, negate);
 	} break;
 
 	case 0x58: //MAC CMEM by unsigned ACCx
@@ -611,7 +611,7 @@ void Emulator::execPrimary() {
 			lhs = &DMEM[dmemAddressing()];
 			rhs = ACCx;
 		}
-		MACx->mac(*lhs, *rhs, MACSigns::US, negate); //Non-C-port operand unsigned
+		MACx->mac(*lhs, *rhs, MACSigns::US, negate);
 	} break;
 
 	case 0x5C: //MAC unsigned CMEM by unsigned ACCx

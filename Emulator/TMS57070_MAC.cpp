@@ -139,7 +139,7 @@ int64_t MAC::unsign(int64_t value) {
 }
 
 void MAC::multiply(int24_t rhs, MACSigns signs, bool negate) {
-	dsp->MACLO.value = rhs.value; //rhs is the C-port operand
+	dsp->MACLO.value = rhs.value; //rhs is the right-port operand
 	int64_t lhs_aligned;
 	int64_t rhs_aligned;
 
@@ -157,7 +157,7 @@ void MAC::multiply(int24_t rhs, MACSigns signs, bool negate) {
 	value.raw = mult_internal(lhs_aligned, rhs_aligned, negate);
 }
 void MAC::multiply(int24_t lhs, int24_t rhs, MACSigns signs, bool negate) {
-	dsp->MACLO.value = rhs.value; //rhs is the C-port operand
+	dsp->MACLO.value = rhs.value; //rhs is the right-port operand
 	int64_t lhs_aligned;
 	int64_t rhs_aligned;
 
