@@ -224,6 +224,8 @@ namespace TMS57070 {
         cr3_t CR3;
         uint9_t PC;
 
+        int24_t MACLO; //'MAC Last Operand' - the rhs of the last multiply
+
         uint32_t PMEM[512];
         int24_t CMEM[512];
         int24_t DMEM[512];
