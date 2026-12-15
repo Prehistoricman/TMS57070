@@ -447,7 +447,7 @@ void Emulator::execPrimary() {
 		break;
 	case 0x3E: //XOR bitwise CMEM AND DMEM
 		if (opcode1_flag8) {
-			arith(ArithOperation::Cmp); //Compare DMEM with CMEM, flags only
+			arith(ArithOperation::Cmp);
 		} else {
 			arith(ArithOperation::Xor);
 		}
@@ -1057,11 +1057,11 @@ void Emulator::execSecondary() {
 			}
 		}
 		break;
-	case 0x04: //Load DA from ACC, lands two steps later like C1
+	case 0x04: //Load DA from ACC
 		addr_regs_pipeline.single_ptr = opcode2_flag8 ? &DA.two : &DA.one;
 		addr_regs_pipeline.single_value.value = opcode2_flag4 ? ACC2.value : ACC1.value;
 		break;
-	case 0x05: //Load CA from ACC, lands two steps later like C1
+	case 0x05: //Load CA from ACC
 		addr_regs_pipeline.single_ptr = opcode2_flag8 ? &CA.two : &CA.one;
 		addr_regs_pipeline.single_value.value = opcode2_flag4 ? ACC2.value : ACC1.value;
 		break;
@@ -1075,7 +1075,6 @@ void Emulator::execSecondary() {
 		case 2: addr_regs_pipeline.dual_ptr = &CA; break;
 		case 3: addr_regs_pipeline.dual_ptr = &CIR; break;
 		}
-		//Lands two steps later, like C2-C5
 		addr_regs_pipeline.dual_value.one.value = value & 0xFFF;
 		addr_regs_pipeline.dual_value.two.value = (value >> 12) & 0xFFF;
 	} break;
@@ -1095,7 +1094,7 @@ void Emulator::execSecondary() {
 			break;
 		}
 		break;
-	case 0x08: //Dereference CMEM ptr to DMEM addressing register, lands two steps later
+	case 0x08: //Dereference CMEM ptr to DMEM addressing register
 		if (opcode2_flag4) { //If 4 set, store in incrementing register
 			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &DIR.two : &DIR.one;
 		} else {
@@ -1103,7 +1102,7 @@ void Emulator::execSecondary() {
 		}
 		addr_regs_pipeline.single_value.value = CMEM[cmemAddressing()].value;
 		break;
-	case 0x09: //Dereference CMEM ptr to CMEM addressing register, lands two steps later
+	case 0x09: //Dereference CMEM ptr to CMEM addressing register
 		if (opcode2_flag4) { //If 4 set, store in incrementing register
 			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &CIR.two : &CIR.one;
 		} else {
