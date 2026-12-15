@@ -16,6 +16,10 @@ void Emulator::reset() {
 	CR2.value = 0x30FF00;
 	CR3.value = 0xE50000;
 	
+	//Seed the noise registers
+	NOISE1 = 1;
+	NOISE2 = 1;
+	
 	addr_regs_pipeline.dual_ptr = nullptr;
 	addr_regs_pipeline.single_ptr = nullptr;
 	addr_regs_pipeline.dual_ptr_delayed1 = nullptr;
@@ -72,6 +76,15 @@ void Emulator::step() {
 	MACC2_delayed2.set(MACC2_delayed1);
 	MACC1_delayed1.set(MACC1);
 	MACC2_delayed1.set(MACC2);
+	
+	//Update noise sources, if they are in use
+	if (using_noise) { //Don't waste cycles if the noise is not being used
+		//Update the noise registers
+		//NOISE1 is a 25-bit LFSR with taps at bit 24 and 2
+		NOISE1 = ((NOISE1 << 1) & 0x1FFFFFF) | (((NOISE1 >> 24) ^ (NOISE1 >> 2)) & 1);
+		//NOISE2 is a 29-bit LFSR with taps at bit 28 and 1
+		NOISE2 = ((NOISE2 << 1) & 0x1FFFFFFF) | (((NOISE2 >> 28) ^ (NOISE2 >> 1)) & 1);
+	}
 
 	//Handle background XMEM reading
 	if (XMEM_read_cycles != 0) {

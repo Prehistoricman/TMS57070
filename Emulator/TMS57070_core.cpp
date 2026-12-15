@@ -478,12 +478,12 @@ void Emulator::execPrimary() {
 		MACSigns signs;
 		switch (opcode1) {
 		case 0x40: case 0x41: signs = MACSigns::SS; break;
-		case 0x44: case 0x45: signs = MACSigns::US; break;
-		case 0x48: case 0x49: signs = MACSigns::SU; break;
+		case 0x44: case 0x45: signs = MACSigns::SU; break;
+		case 0x48: case 0x49: signs = MACSigns::US; break;
 		case 0x4C: case 0x4D: signs = MACSigns::UU; break;
 		}
 
-		MACx->multiply(*cmem_word, *ACCx, signs, negate);
+		MACx->multiply(*ACCx, *cmem_word, signs, negate);
 	} break;
 
 	case 0x42: //Multiply CMEM by DMEM
@@ -502,12 +502,12 @@ void Emulator::execPrimary() {
 		MACSigns signs;
 		switch (opcode1) {
 		case 0x42: signs = MACSigns::SS; break;
-		case 0x46: signs = MACSigns::US; break;
-		case 0x4A: signs = MACSigns::SU; break;
+		case 0x46: signs = MACSigns::SU; break;
+		case 0x4A: signs = MACSigns::US; break;
 		case 0x4E: signs = MACSigns::UU; break;
 		}
 
-		MACx->multiply(*cmem_word, *dmem_word, signs, negate);
+		MACx->multiply(*dmem_word, *cmem_word, signs, negate);
 	} break;
 
 	case 0x43: //Multiply DMEM by MACLO
@@ -520,8 +520,17 @@ void Emulator::execPrimary() {
 
 		bool negate = opcode1_flag8;
 
-		//Double precision: the low word is unsigned and the product sits 24 bits lower
-		MACx->multiplyLower(DMEM[dmemAddressing()], (opcode1 & 8) != 0, negate);
+		int24_t* dmem_word = &DMEM[dmemAddressing()];
+
+		MACSigns signs;
+		switch (opcode1) {
+		case 0x43: signs = MACSigns::SS; break;
+		case 0x47: signs = MACSigns::SU; break;
+		case 0x4B: signs = MACSigns::US; break;
+		case 0x4F: signs = MACSigns::UU; break;
+		}
+
+		MACx->multiply(*dmem_word, MACLO, signs, negate);
 	} break;
 
 	case 0x50: //MAC CMEM by ACCx
@@ -537,14 +546,18 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
 		
-		MACx->mac(*ACCx, *word, MACSigns::SS, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::SS, negate);
 	} break;
 
 	case 0x54: //MAC unsigned CMEM by ACCx
@@ -560,16 +573,17 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
-		MACSigns signs;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
-			signs = MACSigns::SU;
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
-			signs = MACSigns::US;
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
-		MACx->mac(*ACCx, *word, signs, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::SU, negate);
 	} break;
 
 	case 0x58: //MAC CMEM by unsigned ACCx
@@ -585,16 +599,17 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
-		MACSigns signs;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
-			signs = MACSigns::US;
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
-			signs = MACSigns::SU;
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
-		MACx->mac(*ACCx, *word, signs, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::US, negate);
 	} break;
 
 	case 0x5C: //MAC unsigned CMEM by unsigned ACCx
@@ -610,13 +625,17 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
-		MACx->mac(*ACCx, *word, MACSigns::UU, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::UU, negate);
 	} break;
 
 	case 0x60: //Multiply CMEM by ACC (and accumulate shifted MAC)
@@ -632,11 +651,15 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
 
 		//Shift MAC right by 24
@@ -644,7 +667,7 @@ void Emulator::execPrimary() {
 			MACx->shift(-24);
 		}
 
-		MACx->mac(*ACCx, *word, MACSigns::SS, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::SS, negate);
 	} break;
 
 	case 0x64: //Multiply unsigned CMEM by ACC (and accumulate shifted MAC)
@@ -660,14 +683,15 @@ void Emulator::execPrimary() {
 		int24_t* ACCx = &ACC1;
 		if ((opcode1 & 1) == 1) ACCx = &ACC2;
 
-		int24_t* word;
-		MACSigns signs;
+		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
+		int24_t* lhs;
+		int24_t* rhs;
 		if ((opcode1 & 2) == 0) {
-			word = &CMEM[cmemAddressing()];
-			signs = MACSigns::SU;
+			lhs = ACCx;
+			rhs = &CMEM[cmemAddressing()];
 		} else {
-			word = &DMEM[dmemAddressing()];
-			signs = MACSigns::US;
+			lhs = &DMEM[dmemAddressing()];
+			rhs = ACCx;
 		}
 
 		//Shift MAC right by 24
@@ -675,7 +699,7 @@ void Emulator::execPrimary() {
 			MACx->shift(-24);
 		}
 
-		MACx->mac(*ACCx, *word, signs, negate);
+		MACx->mac(*lhs, *rhs, MACSigns::SU, negate);
 	} break;
 
 	case 0x68: //NOP
@@ -700,16 +724,16 @@ void Emulator::execPrimary() {
 		MACSigns signs;
 		switch (opcode1) {
 		case 0x6C: signs = MACSigns::SS; break;
-		case 0x6D: signs = MACSigns::US; break;
-		case 0x6E: signs = MACSigns::SU; break;
+		case 0x6D: signs = MACSigns::SU; break;
+		case 0x6E: signs = MACSigns::US; break;
 		case 0x6F: signs = MACSigns::UU; break;
 		}
 
-		MACx->mac(*cmem_word, *dmem_word, signs, negate);
+		MACx->mac(*dmem_word, *cmem_word, signs, negate);
 	} break;
 
 	case 0x70: //Multiply CMEM with DMEM (and accumulate with shifted MAC)
-	case 0x71: //Unsigned DMEM
+	case 0x71: //Unsigned CMEM
 	{
 		MAC* MACx = &MACC1;
 		if (opcode1_flag4) MACx = &MACC2;
@@ -721,7 +745,7 @@ void Emulator::execPrimary() {
 
 		MACSigns signs = MACSigns::SS;
 		if (opcode1 == 0x71) {
-			signs = MACSigns::US;
+			signs = MACSigns::SU;
 		}
 
 		//Shift MAC right by 24
@@ -729,7 +753,7 @@ void Emulator::execPrimary() {
 			MACx->shift(-24);
 		}
 
-		MACx->mac(*cmem_word, *dmem_word, signs, negate);
+		MACx->mac(*dmem_word, *cmem_word, signs, negate);
 	} break;
 
 	case 0x72: //SHMAC shift MACC
@@ -1134,25 +1158,54 @@ void Emulator::execSecondary() {
 		CMEM[cmemAddressing()].value = reg->value;
 	} break;
 
-	case 0x0C: //Audio input
+	case 0x0C:
 	case 0x0D:
-		if (opcode2_flag8) { //right channel
-			if (opcode2 == 0x0C) {
-				DMEM[dmemAddressing()].value = AR1R.value;
-			} else {
-				DMEM[dmemAddressing()].value = AR2R.value;
-			}
-		} else { //left channel
-			if (opcode2 == 0x0C) {
-				DMEM[dmemAddressing()].value = AR1L.value;
-			} else {
-				DMEM[dmemAddressing()].value = AR2L.value;
-			}
-		}
-		break;
-	case 0x0E: //Non-existent channels
+	case 0x0E:
 	case 0x0F:
-		DMEM[dmemAddressing()].value = 0;
+		if (opcode2_flag4) { //Load DMEM to audio output
+			int32_t value = DMEM[dmemAddressing()].value;
+			if (opcode2 == 0x0C) {
+				if (opcode2_flag8) { //right channel
+					AX1R.value = value;
+					sample_out_cb(Channel::out_1R, AX1R.value);
+				} else { //left channel
+					AX1L.value = value;
+					sample_out_cb(Channel::out_1L, AX1L.value);
+				}
+			} else if (opcode2 == 0xD) {
+				if (opcode2_flag8) { //right channel
+					AX2R.value = value;
+					sample_out_cb(Channel::out_2R, AX2R.value);
+				} else { //left channel
+					AX2L.value = value;
+					sample_out_cb(Channel::out_2L, AX2L.value);
+				}
+			} else if (opcode2 == 0xE) {
+				if (opcode2_flag8) { //right channel
+					AX3R.value = value;
+					sample_out_cb(Channel::out_3R, AX3R.value);
+				} else { //left channel
+					AX3L.value = value;
+					sample_out_cb(Channel::out_3L, AX3L.value);
+				}
+			}
+		} else { //Store audio input to DMEM
+			int32_t value = 0; //0 for non-existent inputs
+			if (opcode2 == 0x0C) {
+				if (opcode2_flag8) { //right channel
+					value = AR1R.value;
+				} else { //left channel
+					value = AR1L.value;
+				}
+			} else if (opcode2 == 0xD) {
+				if (opcode2_flag8) { //right channel
+					value = AR2R.value;
+				} else { //left channel
+					value = AR2L.value;
+				}
+			}
+			DMEM[dmemAddressing()].value = value;
+		}
 		break;
 
 	case 0x18:
@@ -1237,7 +1290,11 @@ void Emulator::execSecondary() {
 	case 0x21:
 		switch (opcode2_args) {
 		case 0: //Decrement DOFF and increment GOFF
-			DOFF.value--;
+			if (DOFF.value == 0) {
+				DOFF.value = DCIRC.value;
+			} else {
+				DOFF.value--;
+			}
 			GOFF.value++;
 			break;
 		case 1: //BRDE Background ReaD External
@@ -1303,23 +1360,23 @@ void Emulator::execSecondary() {
 		break;
 
 	case 0x27: //Handle circular memory
-		if (!CR1.LCMEM) {
-			uint32_t current_end = CMEM[cmemAddressing(CCIRC.value)].value;
-			COFF.value--;
-			CMEM[cmemAddressing(0x0)].value = current_end; //Set new start to old end
-		}
-		if (!CR1.LDMEM) {
-			uint32_t current_end = DMEM[dmemAddressing(DCIRC.value)].value;
-			DOFF.value--;
-			DMEM[dmemAddressing(0x0)].value = current_end; //Set new start to old end
+		if (!opcode2_flag4 && opcode2_flag8) {
+			if (COFF.value == 0) {
+				COFF.value = CCIRC.value;
+			} else {
+				COFF.value--;
+			}
+			if (DOFF.value == 0) {
+				DOFF.value = DCIRC.value;
+			} else {
+				DOFF.value--;
+			}
 
-		}
-		if (!CR3.LXMEM) {
 			XOFF--;
+			GOFF.value++;
+			CA.two.value = 0;
+			DA.two.value = 0;
 		}
-		GOFF.value++; //Not conditional on LGMEM
-		CA.two.value = 0;
-		DA.two.value = 0;
 		break;
 
 	case 0x28:
@@ -1375,6 +1432,19 @@ void Emulator::execSecondary() {
 		}
 		break;
 
+	case 0x34: //Load noise source
+		if (opcode2_flag8) {
+			//Seemingly broken
+			if (UNKNOWN_STRICT) {
+				assert(false);
+			}
+		} else {
+			using_noise = true;
+			DMEM[dmemAddressing()].value = opcode2_flag4 ? NOISE2 : NOISE1;
+		}
+		
+		break;
+	
 	case 0x38:
 	case 0x39:
 	case 0x3A:
@@ -1433,7 +1503,7 @@ uint32_t Emulator::cmemAddressing() {
 		break;
 	case 2:
 		//Direct
-		addr = insn;
+		addr = insn & 0x1FF;
 		break;
 	case 3:
 		//Indirect
@@ -1453,7 +1523,15 @@ uint32_t Emulator::cmemAddressing() {
 //Returns raw CMEM address of a requested CMEM address
 uint32_t Emulator::cmemAddressing(uint16_t addr) {
 	if (!CR1.LCMEM) {
-		addr += COFF.value;
+		//This circular memory wrapping behaviour is not totally accurate (for cases when COFF > CCIRC), but it is more intuitive this way
+		if (addr <= CCIRC.value) {
+			addr += COFF.value;
+			if (addr > CCIRC.value) { //Within the circular region, wrap the address
+				addr -= CCIRC.value + 1;
+			}
+		} else {
+			addr += COFF.value;
+		}
 	}
 
 	if (CR1.EXT && CR1.EXTMEM) { //CMEM is 512 words
@@ -1481,7 +1559,7 @@ uint32_t Emulator::dmemAddressing() {
 		break;
 	case 1:
 		//Direct
-		addr = insn;
+		addr = insn & 0x1FF;
 		break;
 	case 2:
 	case 3:
@@ -1502,7 +1580,15 @@ uint32_t Emulator::dmemAddressing() {
 //Returns raw DMEM address of a requested DMEM address
 uint32_t Emulator::dmemAddressing(uint16_t addr) {
 	if (!CR1.LDMEM) {
-		addr += DOFF.value;
+		//This circular memory wrapping behaviour is not totally accurate (for cases when DOFF > DCIRC), but it is more intuitive this way
+		if (addr <= DCIRC.value) {
+			addr += DOFF.value;
+			if (addr > DCIRC.value) { //Within the circular region, wrap the address
+				addr -= DCIRC.value + 1;
+			}
+		} else {
+			addr += DOFF.value;
+		}
 	}
 
 	if (CR1.EXT && !CR1.EXTMEM) { //DMEM is 512 words

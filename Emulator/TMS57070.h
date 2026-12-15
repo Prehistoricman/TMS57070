@@ -224,6 +224,8 @@ namespace TMS57070 {
         cr3_t CR3;
         uint9_t PC;
 
+        int24_t MACLO; //'MAC Last Operand' - the rhs of the last multiply
+
         uint32_t PMEM[512];
         int24_t CMEM[512];
         int24_t DMEM[512];
@@ -248,6 +250,8 @@ namespace TMS57070 {
         //MACC values delayed by 1 cycle
         MAC MACC1_delayed2{ this };
         MAC MACC2_delayed2{ this };
+        
+        bool using_noise = false;
 
         uint32_t XMEM_read_addr;
         int32_t XMEM_read_cycles;
@@ -302,6 +306,9 @@ namespace TMS57070 {
         addr_reg_t DA;
         addr_reg_t CIR;
         addr_reg_t DIR;
+        
+        uint32_t NOISE1;
+        uint32_t NOISE2;
 
         uint12_t COFF; //Current CMEM offset
         uint12_t CCIRC; //CMEM circular region end address

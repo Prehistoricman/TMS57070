@@ -13,10 +13,6 @@ import logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(filename = "disasm.log", level = logging.ERROR)
 
-# define RAM starting at 18000h of size 100h
-# define ROM starting at 0 of size 12100h
-# The extra 100 is for the first page of data memory
-
 #integer to hex
 #width can be used to set the width of the result
 def hex(int, width = None):
@@ -100,6 +96,7 @@ class TMS57070_processor(idaapi.processor_t):
         "MACC2",
         "MACC1L",
         "MACC2L",
+        "MACLO",
         "CA", #CA and DA
         "CA1",
         "CA2",
@@ -142,6 +139,8 @@ class TMS57070_processor(idaapi.processor_t):
         "AR1L",
         "AR2R",
         "AR2L",
+        "NOISE1",
+        "NOISE2",
         "SS",#Signed and unsigned
         "US",
         "SU",
@@ -210,38 +209,37 @@ class TMS57070_processor(idaapi.processor_t):
         {'name': 'ANDD',   'feature': CF_USE1 | CF_USE2, 'cmt': "Bitwise AND CMEM and DMEM, store result in ACC"}, #3D0
         {'name': 'ORD',    'feature': CF_USE1 | CF_USE2, 'cmt': "Bitwise OR CMEM and DMEM, store result in ACC"}, #3D8
         {'name': 'XORD',   'feature': CF_USE1 | CF_USE2, 'cmt': "Bitwise XOR CMEM and DMEM, store result in ACC"}, #3E
-        {'name': 'MPY(1)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM with ACC"}, #40, 41
-        {'name': 'MPY(2)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by ACC"}, #44, 45
-        {'name': 'MPY(3)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by unsigned ACC"}, #48, 49
-        {'name': 'MPY(4)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by unsigned ACC"}, #4C, 4D
-        {'name': 'MPY(5)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM with DMEM"}, #42
-        {'name': 'MPY(6)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by DMEM"}, #46
-        {'name': 'MPY(7)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by unsigned DMEM"}, #4A
-        {'name': 'MPY(8)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by unsigned DMEM"}, #4E
-        {'name': 'SHM',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load DMEM into MACC and divide by 2"}, #43, 47
-        {'name': 'SHMU',   'feature': CF_USE1 | CF_USE2, 'cmt': "Load unsigned DMEM into MACC and divide by 2"}, #4B, 4F
-        {'name': 'MAC(1)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by ACC, accumulate into MACC"}, #50, 51
+        {'name': 'MPY(1)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC with CMEM"}, #40, 41
+        {'name': 'MPY(2)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC by unsigned CMEM"}, #44, 45
+        {'name': 'MPY(3)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned ACC by CMEM"}, #48, 49
+        {'name': 'MPY(4)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned ACC by unsigned CMEM"}, #4C, 4D
+        {'name': 'MPY(5)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM with CMEM"}, #42
+        {'name': 'MPY(6)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned CMEM"}, #46
+        {'name': 'MPY(7)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by CMEM"}, #4A
+        {'name': 'MPY(8)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by unsigned CMEM"}, #4E
+        {'name': 'MPYLO',  'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by MACLO (last right-side multiply operand)"}, #43, 47, 4B, 4F
+        {'name': 'MAC(1)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC by CMEM, accumulate into MACC"}, #50, 51
         {'name': 'MAC(2)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by ACC, accumulate into MACC"}, #52, 53
-        {'name': 'MAC(3)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by ACC, accumulate into MACC"}, #54, 55
+        {'name': 'MAC(3)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC by unsigned CMEM, accumulate into MACC"}, #54, 55
         {'name': 'MAC(4)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned ACC, accumulate into MACC"}, #56, 57
-        {'name': 'MAC(5)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by unsigned ACC, accumulate into MACC"}, #58, 59
+        {'name': 'MAC(5)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned ACC by CMEM, accumulate into MACC"}, #58, 59
         {'name': 'MAC(6)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by ACC, accumulate into MACC"}, #5A, 5B
-        {'name': 'MAC(7)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by unsigned ACC, accumulate into MACC"}, #5C, 5D
+        {'name': 'MAC(7)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned ACC by unsigned CMEM, accumulate into MACC"}, #5C, 5D
         {'name': 'MAC(8)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by unsigned ACC, accumulate into MACC"}, #5E, 5F
-        {'name': 'MAC(9)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by DMEM, accumulate into MACC"}, #6C
-        {'name': 'MAC(A)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by DMEM, accumulate into MACC"}, #6D
-        {'name': 'MAC(B)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by unsigned DMEM, accumulate into MACC"}, #6E
-        {'name': 'MAC(C)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by unsigned DMEM, accumulate into MACC"}, #6F
-        {'name': 'MACl(1)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by ACC, accumulate lower into MACC"}, #60, 61
+        {'name': 'MAC(9)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by CMEM, accumulate into MACC"}, #6C
+        {'name': 'MAC(A)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned CMEM, accumulate into MACC"}, #6D
+        {'name': 'MAC(B)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by CMEM, accumulate into MACC"}, #6E
+        {'name': 'MAC(C)', 'feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned DMEM by unsigned CMEM, accumulate into MACC"}, #6F
+        {'name': 'MACl(1)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC by CMEM, accumulate lower into MACC"}, #60, 61
         {'name': 'MACl(2)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by ACC, accumulate lower into MACC"}, #62, 63
-        {'name': 'MACl(3)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by ACC, accumulate lower into MACC"}, #64, 65
+        {'name': 'MACl(3)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply ACC by unsigned CMEM, accumulate lower into MACC"}, #64, 65
         {'name': 'MACl(4)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned ACC, accumulate lower into MACC"}, #66, 67
-        {'name': 'MACl(5)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply CMEM by DMEM, accumulate lower into MACC"}, #70
-        {'name': 'MACl(6)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply unsigned CMEM by DMEM, accumulate lower into MACC"}, #71
+        {'name': 'MACl(5)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by CMEM, accumulate lower into MACC"}, #70
+        {'name': 'MACl(6)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned CMEM, accumulate lower into MACC"}, #71
         {'name': 'SHMAC',  'feature': CF_USE1 | CF_SHFT, 'cmt': "Shift MACC once left or right"}, #72
         {'name': 'ZMACC',  'feature': CF_USE1 | CF_USE2, 'cmt': "Zero both MACCs"}, #74
-        {'name': 'LMH',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC"}, #78, 79
-        {'name': 'LMHC',   'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC and clear low MACC"}, #7A, 7B
+        {'name': 'LMHC',   'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC and clear low MACC"}, #78, 79
+        {'name': 'LMH',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC"}, #7A, 7B
         {'name': 'LML',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load low MACC with MEM or ACC"}, #7C, 7D
         {'name': 'LRI',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load immediate into register"}, #Cx
         {'name': 'LRIAE',  'feature': CF_USE1 | CF_USE2, 'cmt': "Load immediate into register if accumulator greater than or equal to zero"}, #C14
@@ -272,11 +270,13 @@ class TMS57070_processor(idaapi.processor_t):
     ]
     
     secondary_mnemonics = [
-        "NOISE",
+        "NOISE", # Deprecated
         "ADVANCE",
         "GDADVANCE",
         "REFRESH",
-        "BRDE"
+        "BRDE",
+        "IOR",
+        "IOW",
     ]
     
     # icode of the first instruction
@@ -519,7 +519,7 @@ class TMS57070_processor(idaapi.processor_t):
             ctx.out_char(" ") #At least one space between instructions
             ctx.out_spaces(39) #2nd instruc margin
             
-            if insn[4].specflag4 == 0: #If it's not a 
+            if insn[4].specflag4 == 0: #If it's not a custom mnemonic
                 ctx.out_printf("MOV ")
             else:
                 ctx.out_printf(self.secondary_mnemonics[insn[4].specval >> 8])
@@ -1078,14 +1078,14 @@ class TMS57070_processor(idaapi.processor_t):
         self.insn.itype = self.get_instruction("XOR")
         self.ana_arith()
     
-    def ana_mult_single(self):
-        self.insn[2].type = o_reg
+    def ana_mult_single(self, acc_operand):
+        self.insn[acc_operand].type = o_reg
         if (self.b1 & 0x01 > 0):
-            self.insn[2].reg = self.get_register("ACC2")
+            self.insn[acc_operand].reg = self.get_register("ACC2")
         else:
-            self.insn[2].reg = self.get_register("ACC1")
+            self.insn[acc_operand].reg = self.get_register("ACC1")
         if (self.b2 & 0x80 > 0):
-            self.insn[2].specflag3 = 1 #Disply minus sign
+            self.insn[1].specflag3 = 1 #Negate product. Display minus sign on the first operand
         
         self.insn[3].type = o_reg
         if (self.b2 & 0x40 > 0):
@@ -1101,26 +1101,26 @@ class TMS57070_processor(idaapi.processor_t):
         if self.b1 == 0x40 or self.b1 == 0x41:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 == 0x44 or self.b1 == 0x45:
-            self.insn[0].reg = self.get_register("US")
-        elif self.b1 == 0x48 or self.b1 == 0x49:
             self.insn[0].reg = self.get_register("SU")
+        elif self.b1 == 0x48 or self.b1 == 0x49:
+            self.insn[0].reg = self.get_register("US")
         elif self.b1 == 0x4C or self.b1 == 0x4D:
             self.insn[0].reg = self.get_register("UU")
         elif self.b1 == 0x50 or self.b1 == 0x51:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 == 0x54 or self.b1 == 0x55:
-            self.insn[0].reg = self.get_register("US")
-        elif self.b1 == 0x58 or self.b1 == 0x59:
             self.insn[0].reg = self.get_register("SU")
+        elif self.b1 == 0x58 or self.b1 == 0x59:
+            self.insn[0].reg = self.get_register("US")
         elif self.b1 == 0x5C or self.b1 == 0x5D:
             self.insn[0].reg = self.get_register("UU")
         elif self.b1 >= 0x60 and self.b1 <= 0x63:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 >= 0x64 and self.b1 <= 0x67:
-            self.insn[0].reg = self.get_register("US")
+            self.insn[0].reg = self.get_register("SU")
         
-        self.ana_cmem_addressing(1)
-        self.ana_mult_single()
+        self.ana_mult_single(1)
+        self.ana_cmem_addressing(2) # CMEM goes to MAC unit's right port
         
     def ana_mult_dmem(self, opcode):
         logging.info("ana_mult_dmem")
@@ -1141,7 +1141,7 @@ class TMS57070_processor(idaapi.processor_t):
             self.insn[0].reg = self.get_register("SU")
         
         self.ana_dmem_addressing(1)
-        self.ana_mult_single()
+        self.ana_mult_single(2) # ACC goes to MAC unit's right port
     
     def ana_mult_dual(self, opcode):
         logging.info("ana_mult_dual")
@@ -1151,29 +1151,29 @@ class TMS57070_processor(idaapi.processor_t):
         if self.b1 == 0x42:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 == 0x46:
-            self.insn[0].reg = self.get_register("US")
-        elif self.b1 == 0x4A:
             self.insn[0].reg = self.get_register("SU")
+        elif self.b1 == 0x4A:
+            self.insn[0].reg = self.get_register("US")
         elif self.b1 == 0x4E:
             self.insn[0].reg = self.get_register("UU")
         elif self.b1 == 0x6C:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 == 0x6D:
-            self.insn[0].reg = self.get_register("US")
-        elif self.b1 == 0x6E:
             self.insn[0].reg = self.get_register("SU")
+        elif self.b1 == 0x6E:
+            self.insn[0].reg = self.get_register("US")
         elif self.b1 == 0x6F:
             self.insn[0].reg = self.get_register("UU")
         elif self.b1 == 0x70:
             self.insn[0].reg = self.get_register("SS")
         elif self.b1 == 0x71:
-            self.insn[0].reg = self.get_register("US")
+            self.insn[0].reg = self.get_register("SU")
         
-        self.ana_cmem_addressing(1)
-        self.ana_dmem_addressing(2)
+        self.ana_dmem_addressing(1)
+        self.ana_cmem_addressing(2) # CMEM goes to MAC unit's right port
         
         if (self.b2 & 0x80 > 0):
-            self.insn[1].specflag3 = 1 #Negate product
+            self.insn[1].specflag3 = 1 #Negate product. Display minus sign on the first operand
         
         self.insn[3].type = o_reg
         if (self.b2 & 0x40 > 0):
@@ -1181,20 +1181,33 @@ class TMS57070_processor(idaapi.processor_t):
         else:
             self.insn[3].reg = self.get_register("MACC1")
     
-    def ana_shm(self, opcode):
-        logging.info("ana_shm")
-        self.insn.itype = self.get_instruction(opcode)
+    def ana_mpylo(self):
+        logging.info("ana_mpylo")
+        self.insn.itype = self.get_instruction("MPYLO")
         
-        self.ana_dmem_addressing(0)
+        self.insn[0].type = o_reg
+        if self.b1 == 0x43:
+            self.insn[0].reg = self.get_register("SS")
+        elif self.b1 == 0x47:
+            self.insn[0].reg = self.get_register("SU")
+        elif self.b1 == 0x4B:
+            self.insn[0].reg = self.get_register("US")
+        elif self.b1 == 0x4F:
+            self.insn[0].reg = self.get_register("UU")
+        
+        self.ana_dmem_addressing(1)
+        
+        self.insn[2].type = o_reg
+        self.insn[2].reg = self.get_register("MACLO")
         
         if (self.b2 & 0x80 > 0):
-            self.insn[0].specflag3 = 1 #Negate product
+            self.insn[1].specflag3 = 1 #Negate product. Display minus sign on the first operand
         
-        self.insn[1].type = o_reg
+        self.insn[3].type = o_reg
         if (self.b2 & 0x40 > 0):
-            self.insn[1].reg = self.get_register("MACC2")
+            self.insn[3].reg = self.get_register("MACC2")
         else:
-            self.insn[1].reg = self.get_register("MACC1")
+            self.insn[3].reg = self.get_register("MACC1")
     
     def ana_extern(self):
         logging.info("ana_extern")
@@ -1523,16 +1536,35 @@ class TMS57070_processor(idaapi.processor_t):
             self.insn[5].reg = self.get_register("CR1.LCMEM")
         
     def ana2_noise(self):
-        if (self.b3 >> 6) < 2:
-            self.ana_dmem_addressing(4)
-            
-            self.insn[4].specflag4 = 1
-            self.insn[4].specval |= (self.get_secondary_instruction("NOISE") << 8)
-        else:
+        arg = self.b3 >> 6
+        if arg & 2:
             self.insn[4].type = o_reg
             self.insn[5].type = o_reg
             self.insn[4].reg = self.get_register("unkn")
             self.insn[5].reg = self.get_register("unkn")
+        else:
+            self.ana_dmem_addressing(5)
+            self.insn[4].type = o_reg
+            if arg & 1:
+                self.insn[4].reg = self.get_register("NOISE2")
+            else:
+                self.insn[4].reg = self.get_register("NOISE1")
+    
+    def ana2_ior(self):
+        self.ana_dmem_addressing(4)
+        
+        self.insn[4].specflag4 = 1
+        self.insn[4].specval |= (self.get_secondary_instruction("IOR") << 8)
+        
+        self.insn[5].type = o_reg
+        self.insn[5].reg = self.get_register("XRD")
+        
+    def ana2_iow(self):
+        self.ana_dmem_addressing(4)
+        
+        self.insn[4].specflag4 = 1
+        self.insn[4].specval |= (self.get_secondary_instruction("IOW") << 8)
+        
     
     def ana2(self):
         if self.opcode2 == 0x01:
@@ -1581,8 +1613,12 @@ class TMS57070_processor(idaapi.processor_t):
             self.ana2_OVclamp()
         elif self.opcode2 == 0x2E:
             self.ana2_circular_mode()
+        elif self.opcode2 >= 0x30 and self.opcode2 <= 0x33:
+            self.ana2_ior()
         elif self.opcode2 == 0x34:
             self.ana2_noise()
+        elif self.opcode2 >= 0x38 and self.opcode2 <= 0x3B:
+            self.ana2_iow()
         elif self.opcode2 != 0:
             #Unknown 2nd instruction
             self.insn[4].type = o_reg
@@ -1672,12 +1708,8 @@ class TMS57070_processor(idaapi.processor_t):
             self.ana_mult_dual("MPY(7)")
         elif opcode1 == 0x4E:
             self.ana_mult_dual("MPY(8)")
-        elif opcode1 == 0x43 or opcode1 == 0x47:
-            #self.ana_shm("SHM")
-            pass
-        elif opcode1 == 0x4B or opcode1 == 0x4F:
-            #self.ana_shm("SHMU")
-            pass
+        elif opcode1 == 0x43 or opcode1 == 0x47 or opcode1 == 0x4B or opcode1 == 0x4F:
+            self.ana_mpylo()
         elif opcode1 == 0x50 or opcode1 == 0x51:
             self.ana_mult_cmem("MAC(1)")
         elif opcode1 == 0x52 or opcode1 == 0x53:
@@ -1718,10 +1750,12 @@ class TMS57070_processor(idaapi.processor_t):
             self.ana_shmac()
         elif opcode1 == 0x73 and self.b2 < 0x80:
             self.ana_zmacc()
+        elif opcode1 == 0x74:
+            self.ana_zmacc()
         elif opcode1 == 0x78 or opcode1 == 0x79:
-            self.ana_loadmacc("LMH")
-        elif opcode1 == 0x7A or opcode1 == 0x7B:
             self.ana_loadmacc("LMHC")
+        elif opcode1 == 0x7A or opcode1 == 0x7B:
+            self.ana_loadmacc("LMH")
         elif opcode1 == 0x7C or opcode1 == 0x7D:
             self.ana_loadmacc("LML")
         elif opcode1 == 0xC1:
