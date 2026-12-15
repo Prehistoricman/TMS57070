@@ -238,8 +238,8 @@ class TMS57070_processor(idaapi.processor_t):
         {'name': 'MACl(6)','feature': CF_USE1 | CF_USE2, 'cmt': "Multiply DMEM by unsigned CMEM, accumulate lower into MACC"}, #71
         {'name': 'SHMAC',  'feature': CF_USE1 | CF_SHFT, 'cmt': "Shift MACC once left or right"}, #72
         {'name': 'ZMACC',  'feature': CF_USE1 | CF_USE2, 'cmt': "Zero both MACCs"}, #74
-        {'name': 'LMH',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC"}, #78, 79
-        {'name': 'LMHC',   'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC and clear low MACC"}, #7A, 7B
+        {'name': 'LMHC',   'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC and clear low MACC"}, #78, 79
+        {'name': 'LMH',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load high MACC with MEM or ACC"}, #7A, 7B
         {'name': 'LML',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load low MACC with MEM or ACC"}, #7C, 7D
         {'name': 'LRI',    'feature': CF_USE1 | CF_USE2, 'cmt': "Load immediate into register"}, #Cx
         {'name': 'LRIAE',  'feature': CF_USE1 | CF_USE2, 'cmt': "Load immediate into register if accumulator greater than or equal to zero"}, #C14
@@ -1613,11 +1613,11 @@ class TMS57070_processor(idaapi.processor_t):
             self.ana2_OVclamp()
         elif self.opcode2 == 0x2E:
             self.ana2_circular_mode()
-        elif self.opcode2 == 0x30:
+        elif self.opcode2 >= 0x30 and self.opcode2 <= 0x33:
             self.ana2_ior()
         elif self.opcode2 == 0x34:
             self.ana2_noise()
-        elif self.opcode2 == 0x38:
+        elif self.opcode2 >= 0x38 and self.opcode2 <= 0x3B:
             self.ana2_iow()
         elif self.opcode2 != 0:
             #Unknown 2nd instruction
