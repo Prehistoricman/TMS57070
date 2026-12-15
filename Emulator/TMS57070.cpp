@@ -59,8 +59,15 @@ void Emulator::step() {
 		execPrimary();
 		execPostIncrements();
 	} else { //Class 1 instruction
-		execSecondary();
-		execPrimary();
+		//Hack: the secondaries 28-2B appear to take effect after the primary instruction. They don't really, but this is the easiest way to emulate
+		uint8_t secondary = (insn >> 16) & 0x3F;
+		if (secondary >= 0x28 && secondary <= 0x2B) {
+			execPrimary();
+			execSecondary();
+		} else {
+			execSecondary();
+			execPrimary();
+		}
 		execPostIncrements();
 	}
 

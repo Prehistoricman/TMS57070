@@ -447,9 +447,7 @@ void Emulator::execPrimary() {
 		break;
 	case 0x3E: //XOR bitwise CMEM AND DMEM
 		if (opcode1_flag8) {
-			if (UNKNOWN_STRICT) {
-				assert(false); //idk
-			}
+			arith(ArithOperation::Cmp);
 		} else {
 			arith(ArithOperation::Xor);
 		}
@@ -1084,57 +1082,25 @@ void Emulator::execSecondary() {
 		}
 		break;
 	case 0x04: //Load DA from ACC
-		if (opcode2_flag4) {
-			if (opcode2_flag8) {
-				DA.two.value = ACC2.value;
-			} else {
-				DA.one.value = ACC2.value;
-			}
-		} else {
-			if (opcode2_flag8) {
-				DA.two.value = ACC1.value;
-			} else {
-				DA.one.value = ACC1.value;
-			}
-		}
+		addr_regs_pipeline.single_ptr = opcode2_flag8 ? &DA.two : &DA.one;
+		addr_regs_pipeline.single_value.value = opcode2_flag4 ? ACC2.value : ACC1.value;
 		break;
 	case 0x05: //Load CA from ACC
-		if (opcode2_flag4) {
-			if (opcode2_flag8) {
-				CA.two.value = ACC2.value;
-			} else {
-				CA.one.value = ACC2.value;
-			}
-		} else {
-			if (opcode2_flag8) {
-				CA.two.value = ACC1.value;
-			} else {
-				CA.one.value = ACC1.value;
-			}
-		}
+		addr_regs_pipeline.single_ptr = opcode2_flag8 ? &CA.two : &CA.one;
+		addr_regs_pipeline.single_value.value = opcode2_flag4 ? ACC2.value : ACC1.value;
 		break;
 	case 0x06: //Load dual from CMEM
 	{
 		//Load: (arg = 0-3) DA, DIR, CA, DIR
 		uint32_t value = CMEM[cmemAddressing()].value;
 		switch (opcode2_args) {
-		case 0: //Load DA
-			DA.one.value = (value & 0xFFF);
-			DA.two.value = ((value >> 12) & 0xFFF);
-			break;
-		case 1: //Load DIR
-			DIR.one.value = (value & 0xFFF);
-			DIR.two.value = ((value >> 12) & 0xFFF);
-			break;
-		case 2: //Load CA
-			CA.one.value = (value & 0xFFF);
-			CA.two.value = ((value >> 12) & 0xFFF);
-			break;
-		case 3: //Load CIR
-			CIR.one.value = (value & 0xFFF);
-			CIR.two.value = ((value >> 12) & 0xFFF);
-			break;
+		case 0: addr_regs_pipeline.dual_ptr = &DA; break;
+		case 1: addr_regs_pipeline.dual_ptr = &DIR; break;
+		case 2: addr_regs_pipeline.dual_ptr = &CA; break;
+		case 3: addr_regs_pipeline.dual_ptr = &CIR; break;
 		}
+		addr_regs_pipeline.dual_value.one.value = value & 0xFFF;
+		addr_regs_pipeline.dual_value.two.value = (value >> 12) & 0xFFF;
 	} break;
 	case 0x07: //Save dual to CMEM
 		switch (opcode2_args) {
@@ -1154,33 +1120,19 @@ void Emulator::execSecondary() {
 		break;
 	case 0x08: //Dereference CMEM ptr to DMEM addressing register
 		if (opcode2_flag4) { //If 4 set, store in incrementing register
-			if (opcode2_flag8) {
-				DIR.two.value = CMEM[cmemAddressing()].value;
-			} else {
-				DIR.one.value = CMEM[cmemAddressing()].value;
-			}
+			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &DIR.two : &DIR.one;
 		} else {
-			if (opcode2_flag8) {
-				DA.two.value = CMEM[cmemAddressing()].value;
-			} else {
-				DA.one.value = CMEM[cmemAddressing()].value;
-			}
+			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &DA.two : &DA.one;
 		}
+		addr_regs_pipeline.single_value.value = CMEM[cmemAddressing()].value;
 		break;
-	case 0x09: //Dereference CMEM ptr to CMEM addressing register //FIXME: combine with 0x08?
+	case 0x09: //Dereference CMEM ptr to CMEM addressing register
 		if (opcode2_flag4) { //If 4 set, store in incrementing register
-			if (opcode2_flag8) {
-				CIR.two.value = CMEM[cmemAddressing()].value;
-			} else {
-				CIR.one.value = CMEM[cmemAddressing()].value;
-			}
+			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &CIR.two : &CIR.one;
 		} else {
-			if (opcode2_flag8) {
-				CA.two.value = CMEM[cmemAddressing()].value;
-			} else {
-				CA.one.value = CMEM[cmemAddressing()].value;
-			}
+			addr_regs_pipeline.single_ptr = opcode2_flag8 ? &CA.two : &CA.one;
 		}
+		addr_regs_pipeline.single_value.value = CMEM[cmemAddressing()].value;
 		break;
 
 	case 0x0A: //Save addressing register to CMEM
