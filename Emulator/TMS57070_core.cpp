@@ -1206,25 +1206,54 @@ void Emulator::execSecondary() {
 		CMEM[cmemAddressing()].value = reg->value;
 	} break;
 
-	case 0x0C: //Audio input
+	case 0x0C:
 	case 0x0D:
-		if (opcode2_flag8) { //right channel
-			if (opcode2 == 0x0C) {
-				DMEM[dmemAddressing()].value = AR1R.value;
-			} else {
-				DMEM[dmemAddressing()].value = AR2R.value;
-			}
-		} else { //left channel
-			if (opcode2 == 0x0C) {
-				DMEM[dmemAddressing()].value = AR1L.value;
-			} else {
-				DMEM[dmemAddressing()].value = AR2L.value;
-			}
-		}
-		break;
-	case 0x0E: //Non-existent channels
+	case 0x0E:
 	case 0x0F:
-		DMEM[dmemAddressing()].value = 0;
+		if (opcode2_flag4) { //Load DMEM to audio output
+			int32_t value = DMEM[dmemAddressing()].value;
+			if (opcode2 == 0x0C) {
+				if (opcode2_flag8) { //right channel
+					AX1R.value = value;
+					sample_out_cb(Channel::out_1R, AX1R.value);
+				} else { //left channel
+					AX1L.value = value;
+					sample_out_cb(Channel::out_1L, AX1L.value);
+				}
+			} else if (opcode2 == 0xD) {
+				if (opcode2_flag8) { //right channel
+					AX2R.value = value;
+					sample_out_cb(Channel::out_2R, AX2R.value);
+				} else { //left channel
+					AX2L.value = value;
+					sample_out_cb(Channel::out_2L, AX2L.value);
+				}
+			} else if (opcode2 == 0xE) {
+				if (opcode2_flag8) { //right channel
+					AX3R.value = value;
+					sample_out_cb(Channel::out_3R, AX3R.value);
+				} else { //left channel
+					AX3L.value = value;
+					sample_out_cb(Channel::out_3L, AX3L.value);
+				}
+			}
+		} else { //Store audio input to DMEM
+			int32_t value = 0; //0 for non-existent inputs
+			if (opcode2 == 0x0C) {
+				if (opcode2_flag8) { //right channel
+					value = AR1R.value;
+				} else { //left channel
+					value = AR1L.value;
+				}
+			} else if (opcode2 == 0xD) {
+				if (opcode2_flag8) { //right channel
+					value = AR2R.value;
+				} else { //left channel
+					value = AR2L.value;
+				}
+			}
+			DMEM[dmemAddressing()].value = value;
+		}
 		break;
 
 	case 0x18:
@@ -1451,6 +1480,19 @@ void Emulator::execSecondary() {
 		}
 		break;
 
+	case 0x34: //Load noise source
+		if (opcode2_flag8) {
+			//Seemingly broken
+			if (UNKNOWN_STRICT) {
+				assert(false);
+			}
+		} else {
+			using_noise = true;
+			DMEM[dmemAddressing()].value = opcode2_flag4 ? NOISE2 : NOISE1;
+		}
+		
+		break;
+	
 	case 0x38:
 	case 0x39:
 	case 0x3A:

@@ -250,6 +250,8 @@ namespace TMS57070 {
         //MACC values delayed by 1 cycle
         MAC MACC1_delayed2{ this };
         MAC MACC2_delayed2{ this };
+        
+        bool using_noise = false;
 
         uint32_t XMEM_read_addr;
         int32_t XMEM_read_cycles;
@@ -304,6 +306,9 @@ namespace TMS57070 {
         addr_reg_t DA;
         addr_reg_t CIR;
         addr_reg_t DIR;
+        
+        uint32_t NOISE1;
+        uint32_t NOISE2;
 
         uint12_t COFF; //Current CMEM offset
         uint12_t CCIRC; //CMEM circular region end address
