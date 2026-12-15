@@ -456,304 +456,293 @@ void Emulator::execPrimary() {
 	case 0x3F: //NOP
 		break;
 
-	case 0x40: //Multiply CMEM by ACCx
-	case 0x41: //ACC2
-	case 0x44: //Unsigned CMEM
-	case 0x45: //ACC2
-	case 0x48: //Unsigned ACC
-	case 0x49: //ACC2
-	case 0x4C: //Unsigned both
-	case 0x4D: //ACC2
+	/* Opcodes 40 - 6F: multiplications and MACs
+	Flag 4 selects the destination MACC, and flag 8 negates the product
+
+	It is possible to determine the operands and signs for these instructions by looking at the
+	opcode bitwise, but it is more performant for each to have its own case statement and avoid
+	the if statements.
+	*/
+
+	case 0x40: //Multiply ACC1 by CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		int24_t* cmem_word = &CMEM[cmemAddressing()];
-
-		MACSigns signs;
-		switch (opcode1) {
-		case 0x40: case 0x41: signs = MACSigns::SS; break;
-		case 0x44: case 0x45: signs = MACSigns::SU; break;
-		case 0x48: case 0x49: signs = MACSigns::US; break;
-		case 0x4C: case 0x4D: signs = MACSigns::UU; break;
-		}
-
-		MACx->multiply(*ACCx, *cmem_word, signs, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC1, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
 	} break;
-
-	case 0x42: //Multiply CMEM by DMEM
-	case 0x46: //unsigned CMEM
-	case 0x4A: //unsigned DMEM
-	case 0x4E: //unsigned both
+	case 0x41: //Multiply ACC2 by CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-		
-		int24_t* cmem_word = &CMEM[cmemAddressing()];
-		int24_t* dmem_word = &DMEM[dmemAddressing()];
-
-		MACSigns signs;
-		switch (opcode1) {
-		case 0x42: signs = MACSigns::SS; break;
-		case 0x46: signs = MACSigns::SU; break;
-		case 0x4A: signs = MACSigns::US; break;
-		case 0x4E: signs = MACSigns::UU; break;
-		}
-
-		MACx->multiply(*dmem_word, *cmem_word, signs, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC2, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
 	} break;
-
+	case 0x42: //Multiply DMEM by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
+	} break;
 	case 0x43: //Multiply DMEM by MACLO
-	case 0x47: //unsigned MACLO
-	case 0x4B: //unsigned DMEM
-	case 0x4F: //unsigned both
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* dmem_word = &DMEM[dmemAddressing()];
-
-		MACSigns signs;
-		switch (opcode1) {
-		case 0x43: signs = MACSigns::SS; break;
-		case 0x47: signs = MACSigns::SU; break;
-		case 0x4B: signs = MACSigns::US; break;
-		case 0x4F: signs = MACSigns::UU; break;
-		}
-
-		MACx->multiply(*dmem_word, MACLO, signs, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], MACLO, MACSigns::SS, opcode1_flag8);
 	} break;
-
-	case 0x50: //MAC CMEM by ACCx
-	case 0x51: //ACC2
-	case 0x52: //MAC DMEM by ACCx
-	case 0x53: //ACC2
+	case 0x44: //Multiply ACC1 by unsigned CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-		
-		MACx->mac(*lhs, *rhs, MACSigns::SS, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC1, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
 	} break;
-
-	case 0x54: //MAC unsigned CMEM by ACCx
-	case 0x55: //ACC2
-	case 0x56: //MAC DMEM by unsigned ACCx
-	case 0x57: //ACC2
+	case 0x45: //Multiply ACC2 by unsigned CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-		MACx->mac(*lhs, *rhs, MACSigns::SU, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC2, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
 	} break;
-
-	case 0x58: //MAC CMEM by unsigned ACCx
-	case 0x59: //ACC2
-	case 0x5A: //MAC unsigned DMEM by ACCx
-	case 0x5B: //ACC2
+	case 0x46: //Multiply DMEM by unsigned CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-		MACx->mac(*lhs, *rhs, MACSigns::US, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
 	} break;
-
-	case 0x5C: //MAC unsigned CMEM by unsigned ACCx
-	case 0x5D: //ACC2
-	case 0x5E: //MAC unsigned DMEM by unsigned ACCx
-	case 0x5F: //ACC2
+	case 0x47: //Multiply DMEM by unsigned MACLO
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-		MACx->mac(*lhs, *rhs, MACSigns::UU, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], MACLO, MACSigns::SU, opcode1_flag8);
 	} break;
-
-	case 0x60: //Multiply CMEM by ACC (and accumulate shifted MAC)
-	case 0x61: //ACC2
-	case 0x62: //Multiply DMEM by ACC
-	case 0x63: //ACC2
+	case 0x48: //Multiply unsigned ACC1 by CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC1, CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x49: //Multiply unsigned ACC2 by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC2, CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x4A: //Multiply unsigned DMEM by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x4B: //Multiply unsigned DMEM by MACLO
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], MACLO, MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x4C: //Multiply unsigned ACC1 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC1, CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x4D: //Multiply unsigned ACC2 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(ACC2, CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x4E: //Multiply unsigned DMEM by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x4F: //Multiply unsigned DMEM by unsigned MACLO
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->multiply(DMEM[dmemAddressing()], MACLO, MACSigns::UU, opcode1_flag8);
+	} break;
+	
+	case 0x50: //MAC ACC1 by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x51: //MAC ACC2 by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x52: //MAC DMEM by ACC1
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x53: //MAC DMEM by ACC2
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x54: //MAC ACC1 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x55: //MAC ACC2 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x56: //MAC DMEM by unsigned ACC1
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x57: //MAC DMEM by unsigned ACC2
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x58: //MAC unsigned ACC1 by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x59: //MAC unsigned ACC2 by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x5A: //MAC unsigned DMEM by ACC1
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x5B: //MAC unsigned DMEM by ACC2
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x5C: //MAC unsigned ACC1 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x5D: //MAC unsigned ACC2 by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x5E: //MAC unsigned DMEM by unsigned ACC1
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::UU, opcode1_flag8);
+	} break;
+	case 0x5F: //MAC unsigned DMEM by unsigned ACC2
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::UU, opcode1_flag8);
+	} break;
+	
+	case 0x60: //Multiply ACC1 by CMEM (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
 		//Shift MAC right by 24
 		if (CR1.MASM == 0) {
 			MACx->shift(-24);
 		}
-
-		MACx->mac(*lhs, *rhs, MACSigns::SS, negate);
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
 	} break;
-
-	case 0x64: //Multiply unsigned CMEM by ACC (and accumulate shifted MAC)
-	case 0x65: //ACC2
-	case 0x66: //Multiply DMEM by unsigned ACC
-	case 0x67: //ACC2
+	case 0x61: //Multiply ACC2 by CMEM (and accumulate shifted MAC)
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* ACCx = &ACC1;
-		if ((opcode1 & 1) == 1) ACCx = &ACC2;
-
-		//It may seem simpler to just hard-code lhs = ACCx, but this is needed for accurate MACLO setting
-		int24_t* lhs;
-		int24_t* rhs;
-		if ((opcode1 & 2) == 0) {
-			lhs = ACCx;
-			rhs = &CMEM[cmemAddressing()];
-		} else {
-			lhs = &DMEM[dmemAddressing()];
-			rhs = ACCx;
-		}
-
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
 		//Shift MAC right by 24
 		if (CR1.MASM == 0) {
 			MACx->shift(-24);
 		}
-
-		MACx->mac(*lhs, *rhs, MACSigns::SU, negate);
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
 	} break;
-
+	case 0x62: //Multiply DMEM by ACC1 (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x63: //Multiply DMEM by ACC2 (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x64: //Multiply ACC1 by unsigned CMEM (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(ACC1, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x65: //Multiply ACC2 by unsigned CMEM (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(ACC2, CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x66: //Multiply DMEM by unsigned ACC1 (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(DMEM[dmemAddressing()], ACC1, MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x67: //Multiply DMEM by unsigned ACC2 (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(DMEM[dmemAddressing()], ACC2, MACSigns::SU, opcode1_flag8);
+	} break;
+	
 	case 0x68: //NOP
 	case 0x69:
 	case 0x6A:
 	case 0x6B:
 		break;
 
-	case 0x6C: //MAC CMEM by DMEM
-	case 0x6D: //unsigned CMEM
-	case 0x6E: //unsigned DMEM
-	case 0x6F: //unsigned both
+	case 0x6C: //MAC DMEM by CMEM
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-		
-		int24_t* cmem_word = &CMEM[cmemAddressing()];
-		int24_t* dmem_word = &DMEM[dmemAddressing()];
-
-		MACSigns signs;
-		switch (opcode1) {
-		case 0x6C: signs = MACSigns::SS; break;
-		case 0x6D: signs = MACSigns::SU; break;
-		case 0x6E: signs = MACSigns::US; break;
-		case 0x6F: signs = MACSigns::UU; break;
-		}
-
-		MACx->mac(*dmem_word, *cmem_word, signs, negate);
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x6D: //MAC DMEM by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
+	} break;
+	case 0x6E: //MAC unsigned DMEM by CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::US, opcode1_flag8);
+	} break;
+	case 0x6F: //MAC unsigned DMEM by unsigned CMEM
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::UU, opcode1_flag8);
 	} break;
 
-	case 0x70: //Multiply CMEM with DMEM (and accumulate with shifted MAC)
-	case 0x71: //Unsigned CMEM
+	case 0x70: //Multiply CMEM with DMEM (and accumulate shifted MAC)
 	{
-		MAC* MACx = &MACC1;
-		if (opcode1_flag4) MACx = &MACC2;
-
-		bool negate = opcode1_flag8;
-
-		int24_t* cmem_word = &CMEM[cmemAddressing()];
-		int24_t* dmem_word = &DMEM[dmemAddressing()];
-
-		MACSigns signs = MACSigns::SS;
-		if (opcode1 == 0x71) {
-			signs = MACSigns::SU;
-		}
-
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
 		//Shift MAC right by 24
 		if (CR1.MASM == 0) {
 			MACx->shift(-24);
 		}
-
-		MACx->mac(*dmem_word, *cmem_word, signs, negate);
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SS, opcode1_flag8);
+	} break;
+	case 0x71: //Multiply unsigned CMEM with DMEM (and accumulate shifted MAC)
+	{
+		MAC* MACx = opcode1_flag4 ? &MACC2 : &MACC1;
+		//Shift MAC right by 24
+		if (CR1.MASM == 0) {
+			MACx->shift(-24);
+		}
+		MACx->mac(DMEM[dmemAddressing()], CMEM[cmemAddressing()], MACSigns::SU, opcode1_flag8);
 	} break;
 
 	case 0x72: //SHMAC shift MACC
